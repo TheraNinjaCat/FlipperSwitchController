@@ -1,0 +1,31 @@
+Macro           ::= { MacroLine }
+
+MacroLine       ::= Action
+
+Action          ::= "HOLD" "(" Expr ")"
+                  | "RELEASE" "(" Expr ")"
+                  | "PRESS" "(" Expr "," UnsignedInteger ")"
+                  | "DELAY" "(" UnsignedInteger ")"
+                  | "RELEASE_ALL" "(" ")"
+
+Expr            ::= Input { "," Input }
+
+Input           ::= Button | StickInput
+
+Button          ::= "A" | "B" | "X" | "Y"
+                  | "L" | "R" | "ZL" | "ZR"
+                  | "UP" | "DOWN" | "LEFT" | "RIGHT"
+                  | "PLUS" | "+" | "MINUS" | "-"
+                  | "HOME" | "CAPTURE"
+                  | "LSTICK" | "RSTICK"
+
+StickInput      ::= Stick "(" SignedInteger "," SignedInteger ")"
+
+Stick           ::= "LSTICK" | "RSTICK"
+
+SignedInteger   ::= ["-"] UnsignedInteger
+
+UnsignedInteger ::= Digit { Digit }
+
+Digit           ::= "0" | "1" | "2" | "3" | "4"
+                  | "5" | "6" | "7" | "8" | "9"
