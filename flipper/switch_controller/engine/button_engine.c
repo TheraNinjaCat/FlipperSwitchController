@@ -35,7 +35,7 @@ typedef struct {
     bool btns_a, btns_b, btns_x, btns_y;
     bool btns_l, btns_r, btns_zl, btns_zr;
     bool btns_up, btns_down, btns_left, btns_right;
-    bool btns_plus, btns_minus, btns_home;
+    bool btns_plus, btns_minus, btns_home, btns_capture;
     bool btns_lstick, btns_rstick;
 
     /* For stick actions */
@@ -114,6 +114,10 @@ static void apply_buttons_to_state(
     }
     if(strcmp(buttons_str, "HOME") == 0) {
         state->home = value;
+        return;
+    }
+    if(strcmp(buttons_str, "CAPTURE") == 0) {
+        state->capture = value;
         return;
     }
     if(strcmp(buttons_str, "LSTICK") == 0) {
@@ -197,6 +201,10 @@ static void record_buttons_in_action(TimedAction* action, const char* buttons_st
         action->btns_home = true;
         return;
     }
+    if(strcmp(buttons_str, "CAPTURE") == 0) {
+        action->btns_capture = true;
+        return;
+    }
     if(strcmp(buttons_str, "LSTICK") == 0) {
         action->btns_lstick = true;
         return;
@@ -252,6 +260,7 @@ static void clear_action_buttons(SwitchButtonState* state, const TimedAction* ac
     if(action->btns_plus) state->plus = false;
     if(action->btns_minus) state->minus = false;
     if(action->btns_home) state->home = false;
+    if(action->btns_capture) state->capture = false;
     if(action->btns_lstick) state->lstick = false;
     if(action->btns_rstick) state->rstick = false;
 }
