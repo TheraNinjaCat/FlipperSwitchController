@@ -264,10 +264,20 @@ typedef struct {
     volatile uint8_t reply_tail; /* next read position (timer) */
 } SwitchProState;
 
+typedef struct {
+    usbd_device* dev; // pointer to the device
+    const struct usbd_driver* driver; // pointer to the device driver
+    uint32_t* data_buf; // pointer to data buffer
+    uint16_t buf_size; // size of data buffer
+    uint8_t ep0size; //size of the control endpoint
+
+} USBStateData;
+
 static SwitchProState* switch_pro_state = NULL;
 static FuriHalUsbInterface* prev_usb_config = NULL;
-static uint32_t* usb_ctrlreq_buf = NULL;
+static USBStateData prev_usbd_state;
 #define USB_CTRLREQ_BUF_SIZE 256
+static uint32_t usb_ctrlreq_buf[0x40];
 
 static void* hid_set_string_descr(char* str) {
     furi_assert(str);
@@ -445,6 +455,14 @@ static void switch_pro_init(usbd_device* dev, FuriHalUsbInterface* intf, void* c
         switch_pro_report_init(&switch_pro_state->button_state);
     }
 
+    // Save a copy of the previous driver, buffer, and ep0size
+    prev_usbd_state = (USBStateData){
+        .dev = dev,
+        .driver = dev->driver,
+        .data_buf = dev->status.data_buf,
+        .buf_size = dev->status.data_maxsize + offsetof(usbd_ctlreq, data), // This reverses the original math in the original struct (dev->status.data_maxsize = bsize - offsetof(usbd_ctlreq, data);)
+        .ep0size = dev->status.ep0size};
+
     // Set string descriptors dynamically (heap-allocated, ISR-accessible)
     usb_switch_pro.dev_descr->iManufacturer = 1;
     usb_switch_pro.dev_descr->iProduct = 2;
@@ -455,6 +473,8 @@ static void switch_pro_init(usbd_device* dev, FuriHalUsbInterface* intf, void* c
 }
 
 static void switch_pro_deinit(usbd_device* dev) {
+    usbd_init(prev_usbd_state.dev, prev_usbd_state.driver, prev_usbd_state.ep0size, prev_usbd_state.data_buf, prev_usbd_state.buf_size);
+    switch_pro_ep_config(dev, 0); // de-register stuff
     usbd_reg_config(dev, NULL);
     usbd_reg_control(dev, NULL);
     free(usb_switch_pro.str_manuf_descr);
@@ -886,11 +906,6 @@ bool switch_pro_usb_start(void) {
             switch_pro_report_timer_callback, FuriTimerTypePeriodic, switch_pro_state);
     }
 
-    // Allocate USB control request buffer from heap (ISR-accessible)
-    if(usb_ctrlreq_buf == NULL) {
-        usb_ctrlreq_buf = malloc(USB_CTRLREQ_BUF_SIZE);
-    }
-
     // Save current USB config so we can restore on exit
     prev_usb_config = furi_hal_usb_get_config();
 
@@ -938,6 +953,8 @@ void switch_pro_usb_stop(void) {
     if(prev_usb_config) {
         furi_hal_usb_set_config(prev_usb_config, NULL);
         prev_usb_config = NULL;
+    } else { // default to cdc mode
+        furi_hal_usb_set_config(&usb_cdc_single, NULL);
     }
 
     // Free resources (thread context, safe to call FreeRTOS APIs)
